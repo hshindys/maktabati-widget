@@ -1,0 +1,41 @@
+{
+  "id": "maktabati-widget",
+  "name": "Maktabati · مكتبتي",
+  "version": "0.1.0",
+  "author": "Hatem Shindy \u003chshindys@users.noreply.github.com\u003e",
+  "description": "Maktabati · مكتبتي is a Ryoku shell plugin.",
+  "license": "MIT",
+  "official": false,
+  "hosts": [
+    "desktopWidget"
+  ],
+  "entryPoints": {
+    "main": "service/Main.qml",
+    "content": "content/Widget.qml"
+  },
+  "files": [],
+  "capabilities": {
+    "densities": [
+      "compact",
+      "full"
+    ]
+  },
+  "defaults": {
+    "host": "desktopWidget",
+    "label": "Maktabati · مكتبتي"
+  },
+  "dependencies": {
+    "commands": []
+  },
+  "metadata": {
+    "settings": [
+      {
+        "key": "showCount",
+        "type": "toggle",
+        "label": "Show the tick count",
+        "group": "Maktabati · مكتبتي",
+        "default": true
+      }
+    ]
+  }
+}
