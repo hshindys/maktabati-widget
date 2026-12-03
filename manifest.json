@@ -1,9 +1,9 @@
 {
   "id": "maktabati-widget",
   "name": "Maktabati · مكتبتي",
-  "version": "0.1.0",
-  "author": "Hatem Shindy \u003chshindys@users.noreply.github.com\u003e",
-  "description": "Maktabati · مكتبتي is a Ryoku shell plugin.",
+  "version": "0.3.0",
+  "author": "Hatem Shindy <hshindys@users.noreply.github.com>",
+  "description": "Desktop tile for Maktabati: book count, currently reading, finished, pages read, reading streak and three rotating Arabic quotes on a dark readable panel. Reads the local SQLite library read-only; no network, no writes.",
   "license": "MIT",
   "official": false,
   "hosts": [
@@ -13,28 +13,53 @@
     "main": "service/Main.qml",
     "content": "content/Widget.qml"
   },
-  "files": [],
+  "files": [
+    "LICENSE",
+    "README.md",
+    "content/Widget.qml",
+    "service/Main.qml",
+    "assets/quotes-ar.json",
+    "bin/maktabati-stats",
+    "assets/preview-widget.png"
+  ],
   "capabilities": {
     "densities": [
-      "compact",
-      "full"
+      "compact"
     ]
   },
   "defaults": {
     "host": "desktopWidget",
-    "label": "Maktabati · مكتبتي"
+    "label": "Maktabati · مكتبتي",
+    "desktopWidget": {
+      "bg": "card",
+      "x": 70,
+      "y": 110,
+      "scale": 0.85
+    }
   },
   "dependencies": {
-    "commands": []
+    "commands": [
+      "python3"
+    ]
   },
   "metadata": {
     "settings": [
       {
-        "key": "showCount",
-        "type": "toggle",
-        "label": "Show the tick count",
-        "group": "Maktabati · مكتبتي",
-        "default": true
+        "key": "refreshSeconds",
+        "type": "int",
+        "label": "Refresh interval (seconds)",
+        "group": "Data",
+        "min": 30,
+        "max": 600,
+        "default": 60
+      },
+      {
+        "key": "dbPath",
+        "type": "text",
+        "label": "Library DB path (blank = default)",
+        "group": "Data",
+        "default": "",
+        "placeholder": "~/.local/share/com.maktabati.desktop/library.db"
       }
     ]
   }

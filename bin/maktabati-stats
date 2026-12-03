@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Read-only summary of the local Maktabati library database.
+
+Prints one JSON object to stdout. Never writes to the database, never uses the
+network. The Ryoku widget calls this with an optional explicit DB path.
+"""
+import datetime
+import json
+import os
+import sqlite3
+import sys
+
+DEFAULT_DB = os.path.expanduser("~/.local/share/com.maktabati.desktop/library.db")
+path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_DB
+
+result = {
+    "total": 0,
+    "reading": 0,
+    "finished": 0,
+    "pages": 0,
+    "streak": 0,
+    "recent": [],
+    "db": path,
+    "error": "",
+}
+
+try:
+    con = sqlite3.connect("file:" + path + "?mode=ro", uri=True, timeout=5)
+    con.row_factory = sqlite3.Row
+
+    result["total"] = con.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+    result["reading"] = con.execute(
+        "SELECT COUNT(*) FROM books WHERE reading_status='reading'"
+    ).fetchone()[0]
+    result["finished"] = con.execute(
+        "SELECT COUNT(*) FROM books WHERE reading_status='finished'"
+    ).fetchone()[0]
+    result["pages"] = con.execute(
+        "SELECT COALESCE(SUM(pages_read), 0) FROM reading_sessions"
+    ).fetchone()[0]
+
+    dates = {
+        row[0]
+        for row in con.execute(
+            "SELECT DISTINCT session_date FROM reading_sessions "
+            "WHERE session_date IS NOT NULL"
+        )
+    }
+    if dates:
+        cursor = datetime.date.today()
+        if cursor.isoformat() not in dates:
+            cursor -= datetime.timedelta(days=1)
+        while cursor.isoformat() in dates:
+            result["streak"] += 1
+            cursor -= datetime.timedelta(days=1)
+
+    recent = []
+    for row in con.execute(
+        "SELECT id, title, reading_status, progress_pct FROM books "
+        "ORDER BY created_at DESC LIMIT 2"
+    ):
+        title = str(row["title"] or "").replace(chr(10), " ").strip()
+        item = {
+            "title": title[:42] + ("..." if len(title) > 42 else ""),
+            "status": str(row["reading_status"] or "to_read"),
+            "progress": int(row["progress_pct"] or 0),
+            "id": row["id"],
+        }
+        recent.append(item)
+
+    recent_ids = sorted({r["id"] for r in recent if r.get("id")})
+
+    db_quotes = []
+    if recent_ids:
+        placeholders = ",".join("?" for _ in recent_ids)
+        cur = con.execute(
+            "SELECT COALESCE(text_ar, text) AS text, source, book_id "
+            "FROM quotes WHERE book_id IN (" + placeholders + ") "
+            "AND COALESCE(text_ar, text) IS NOT NULL AND trim(COALESCE(text_ar, text)) <> '' "
+            "ORDER BY created_at DESC",
+            recent_ids,
+        )
+        for row in cur:
+            db_quotes.append({
+                "text": str(row["text"] or "").strip(),
+                "source": str(row["source"] or "مكتبتي · quotes من قاعدة البيانات"),
+                "book_id": row["book_id"],
+            })
+
+    con.close()
+
+    if not db_quotes:
+        assets_qr = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "assets",
+            "quotes-ar.json",
+        )
+        if os.path.exists(assets_qr):
+            with open(assets_qr, "r", encoding="utf-8") as _f:
+                db_quotes = json.load(_f)
+
+    result["recent"] = recent
+    result["quotes"] = db_quotes
+    result["error"] = ""
+
+except Exception as exc:
+    result["error"] = (str(exc) or exc.__class__.__name__)[:160]
+
+print(json.dumps(result, ensure_ascii=False))

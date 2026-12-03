@@ -1,56 +1,35 @@
-# Maktabati · مكتبتي
+# Maktabati · مكتبتي — Ryoku desktop widget
 
-A Ryoku shell plugin (`maktabati-widget`) scaffolded for the `desktopWidget` host. The working
-demo is a counter that ticks once a second; edit it into your own plugin.
+A read-only desktop tile for the Maktabati library app. It shows:
 
-## What it does
+- total books, currently reading, finished, and total pages read
+- the current reading streak (consecutive days with reading sessions)
+- a window of three rotating Arabic quotes (every 4 hours), taken from the
+  library's quotes when any exist, otherwise from the built-in
+  `assets/quotes-ar.json` set, on a dark panel that stays readable
+- a friendly empty state when the library has no books yet
 
-- **Service** (`service/Main.qml`): the logic, no UI. Holds the live state the
-  view reads through `pluginApi.mainInstance`.
-- **Widget** (`content/Widget.qml`): the one view every host mounts.
-- **Panel** (`content/Panel.qml`): present only in a `--bar` scaffold; the bar
-  opens it beneath the glyph.
+## What it runs
 
-Ryoku ships four hosts: `topbarGlyph`, `desktopWidget`, `framePopout`, and
-`sidebarCard`. A sidebar card still uses `content/Widget.qml` plus
-`service/Main.qml`; it does not have a separate sidebar entry point. Its root
-`Item` exposes `s`, `open`, `reveal`, `tabActive`, `pluginApi`, and
-`requestClose()`. Ryoku owns its `width`, and the item reports only its
-`implicitHeight`.
+`bin/maktabati-stats` — a Python 3 script that opens
+`~/.local/share/com.maktabati.desktop/library.db` in **read-only** mode,
+queries `books`, `reading_sessions` and `quotes`, and prints one JSON object.
+The Qt
+service runs it with an argv array (never through a shell), polls every 60 s by
+default, and parses the JSON. An optional `dbPath` setting overrides the
+database location.
 
-## What it reads and writes
+## What it reads / writes
 
-The demo reads nothing off the machine and writes nothing. When you add real
-behaviour, keep to the rules in `AGENTS.md`: read settings through
-`pluginApi.pluginSettings` behind a default, write them only through
-`pluginApi.saveSetting(key, value)`, and write files only under
-`pluginApi.stateDir`. Every external command belongs in `bin/` or in
-`dependencies.commands`; every host you contact belongs in
-`capabilities.network`; a privileged action runs only through `pkexec` listed in
-`capabilities.privileged`.
+- Reads: the local Maktabati SQLite database (WAL-safe read-only URI).
+- Writes: nothing. No database writes, no plugin state writes, no network access.
+- No credentials, tokens, network hosts, or privileged commands.
 
 ## Settings
 
-| key       | type   | default | description         |
-| --------- | ------ | ------- | ------------------- |
-| showCount | toggle | true    | Show the tick count |
+- `refreshSeconds` (30–600, default 60)
+- `dbPath` (blank = Maktabati's default location)
 
-## Preview
+## Origin
 
-Capture a real screenshot of the widget and save it as
-`assets/preview-widget.png`, then list it under `files` in `manifest.json`. The
-store shows it in the catalogue.
-
-## Build, check, install
-
-```
-ryoku plugin validate .
-ryoku plugin add . --yes
-```
-
-Enable and place it under **Ryoku Settings > Add-ons**. A bar plugin can instead
-use `ryoku plugin add . --bar --yes` to enable it on the current bar immediately.
-
-## Author
-
-Hatem Shindy <hshindys@users.noreply.github.com>: this plugin is community-made (`official` is false).
+Authored for this machine by Hatem Shindy. Licensed MIT.

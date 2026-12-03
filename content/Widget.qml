@@ -1,68 +1,203 @@
-pragma ComponentBehavior: Bound
 import QtQuick
+import Ryoku.PluginKit
 import Ryoku.PluginKit.Singletons
 
-// content/Widget.qml is the one view every host mounts (on the bar, this is the
-// glyph). It reads live state from the service through pluginApi.mainInstance.
-// The sidebar host sets open, reveal, tabActive, width, s and pluginApi; other
-// hosts set active, density and widthBudget as well. Read host values, never
-// assign them.
+// Maktabati desktop tile: a read-only summary of the local library database.
 Item {
     id: root
 
     property var pluginApi
     property var screen
-    property bool active: false
-    property string density: "glyph"
+    property bool active: true
+    property string density: "compact"
     property real s: 1
-    property real widthBudget: 0
-    property bool open: false
-    property real reveal: 0
-    property bool tabActive: false
-    signal requestClose()
+    property real widthBudget: 320
 
     readonly property var service: pluginApi ? pluginApi.mainInstance : null
-    readonly property int count: service ? service.count : 0
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: Math.max(row.implicitHeight, 18 * root.s)
+    implicitWidth: widthBudget > 0 ? widthBudget : 320 * s
+    implicitHeight: card.implicitHeight
 
-    Row {
-        id: row
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 6 * root.s
+    Card {
+        id: card
+        s: root.s
+        width: root.implicitWidth
+        border.color: "#3d484d"
 
-        // The plugin's mark. Tint it with the themed accent so it follows the
-        // active palette (Theme resolves colour from the system scheme).
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\u25C6"
-            color: (root.active || root.open) ? Theme.accent : Theme.dim
-            font.family: Theme.mono
-            font.pixelSize: 13 * root.s
-        }
+        Column {
+            width: parent.width
+            spacing: 9 * root.s
 
-        // The label beside the mark, elided to the width the host allows.
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.count
-            color: Theme.bright
-            font.family: Theme.font
-            font.pixelSize: 13 * root.s
-            elide: Text.ElideRight
-            width: root.widthBudget > 0 ? Math.min(implicitWidth, root.widthBudget) : implicitWidth
-        }
-    }
+            // Header: title and status indicator
+            Row {
+                width: parent.width
+                spacing: 6 * root.s
+                Text {
+                    text: "مكتبتي  ·  MAKTABATI"
+                    color: Theme.bright
+                    font.family: Theme.font
+                    font.pixelSize: 12 * root.s
+                    font.weight: Font.DemiBold
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Text {
+                    text: service && service.errorText !== "" ? "offline" : "local"
+                    color: service && service.errorText !== "" ? Theme.verm : Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: 9 * root.s
+                    horizontalAlignment: Text.AlignRight
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
 
-    MouseArea {
-        anchors.fill: parent
-        onClicked: {
-            if (!root.pluginApi)
-                return;
-            if (root.open)
-                root.requestClose();
-            else if (root.pluginApi.togglePanel)
-                root.pluginApi.togglePanel();
+            // Stats grid (2x2)
+            Grid {
+                width: parent.width
+                columns: 2
+                spacing: 6 * root.s
+                Repeater {
+                    model: [
+                        { label: "الكتب Books", value: service ? service.total : 0 },
+                        { label: "أقرأ الآن Reading", value: service ? service.reading : 0 },
+                        { label: "منتهية Finished", value: service ? service.finished : 0 },
+                        { label: "صفحات Pages", value: service ? service.pages : 0 }
+                    ]
+                    delegate: Rectangle {
+                        width: (parent.width - 26 * root.s - 6 * root.s) / 2
+                        height: 44 * root.s
+                        radius: 8 * root.s
+                        color: Theme.panelTop
+                        border.width: 1
+                        border.color: "#3d484d"
+                        // label
+                        Text {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.leftMargin: 9 * root.s
+                            anchors.topMargin: 5 * root.s
+                            text: modelData.label
+                            color: Theme.dim
+                            font.family: Theme.font
+                            font.pixelSize: 9 * root.s
+                        }
+                        // value
+                        Text {
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: 9 * root.s
+                            anchors.bottomMargin: 4 * root.s
+                            text: modelData.value
+                            color: Theme.bright
+                            font.family: Theme.font
+                            font.pixelSize: 17 * root.s
+                            font.weight: Font.Bold
+                        }
+                    }
+                }
+            }
+
+            // Streak row
+            Grid {
+                width: parent.width
+                columns: 2
+                spacing: 6 * root.s
+                Text {
+                    text: "سلسلة القراءة · streak"
+                    color: Theme.dim
+                    font.family: Theme.font
+                    font.pixelSize: 10 * root.s
+                }
+                Text {
+                    text: service ? service.streak + " days" : "0 days"
+                    color: Theme.accent
+                    font.family: Theme.font
+                    font.pixelSize: 11 * root.s
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            // Error message
+            Text {
+                width: parent.width
+                text: service && service.errorText !== "" ? service.errorText
+                    : (service && service.ready && service.total === 0
+                        ? "Library empty — add a book in Maktabati" : "")
+                visible: text !== ""
+                color: Theme.dim
+                font.family: Theme.font
+                font.pixelSize: 10 * root.s
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+            }
+
+            // Arabic quotes of the moment: a window of three, rotates every 4 hours
+            Rectangle {
+                id: quoteCard
+                width: parent.width
+                height: quoteCol.implicitHeight + 14 * root.s
+                radius: 6 * root.s
+                color: Theme.tileBg
+                border.width: 1
+                border.color: "#3d484d"
+                visible: service && service.quoteWindow.length > 0
+
+                Column {
+                    id: quoteCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 7 * root.s
+                    spacing: 7 * root.s
+
+                    Repeater {
+                        model: service ? service.quoteWindow : []
+                        delegate: Column {
+                            width: quoteCol.width
+                            spacing: 3 * root.s
+
+                            Text {
+                                width: parent.width
+                                text: modelData.text
+                                color: Theme.bright
+                                font.family: Theme.font
+                                font.pixelSize: 11 * root.s
+                                font.weight: Font.DemiBold
+                                horizontalAlignment: Text.AlignRight
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 3
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: modelData.source
+                                color: Theme.dim
+                                font.family: Theme.font
+                                font.pixelSize: 8.5 * root.s
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: service
+                            ? (service.curQuoteIndex >= 0
+                                ? "‹ " + (service.curQuoteIndex + 1) + "–"
+                                    + (service.quoteWindow.length > 0
+                                        ? ((service.curQuoteIndex + service.quoteWindow.length - 1) % service.quotes.length + 1)
+                                        : (service.curQuoteIndex + 1))
+                                    + " / " + service.quotes.length + " ›"
+                                : "")
+                            : ""
+                        color: Theme.dim
+                        font.family: Theme.font
+                        font.pixelSize: 9 * root.s
+                        horizontalAlignment: Text.AlignRight
+                    }
+                }
+            }
         }
     }
 }
